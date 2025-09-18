@@ -1,0 +1,114 @@
+Paso 1: Preparar el Servidor
+"""
+bash# Crear carpeta del proyecto
+mkdir mqtt-domotica
+cd mqtt-domotica
+
+# Crear estructura de carpetas
+mkdir public
+
+# Guardar los archivos:
+# - servidor.js (en raíz)
+# - package.json (en raíz) 
+# - index.html (en carpeta public/)
+
+# Instalar dependencias
+npm install
+"""
+
+
+Paso 2: Modificar Configuraciones
+"""
+En el ESP32:
+cpp// Cambia estos valores por los tuyos
+const char* ssid = "TU_WIFI";
+const char* password = "TU_PASSWORD";
+const char* mqtt_server = "TU_IP_SERVIDOR"; // o "broker.hivemq.com"
+
+En el servidor.js:
+javascript// Para usar broker local (Mosquitto)
+const MQTT_BROKER = 'mqtt://localhost:1883';
+"""
+
+Opcional instalar mosquito
+"""
+# Instalar Mosquitto
+sudo apt install mosquitto mosquitto-clients
+
+# Cambiar en código:
+const MQTT_BROKER = 'mqtt://localhost:1883';
+
+Cambiar la condifg en: /etc/mosquitto/conf.d/custom.conf
+Poner de config:
+# Permitir conexiones anónimas (solo para pruebas)
+allow_anonymous true
+
+# Puerto estándar MQTT
+listener 1883
+
+# Puerto WebSocket (para interfaz web)
+listener 9001
+protocol websockets
+
+# Directorio de persistencia
+persistence true
+persistence_location /var/lib/mosquitto/
+
+# Archivo de log
+log_dest file /var/log/mosquitto/mosquitto.log
+log_type all
+
+# Configuraciones de red
+max_connections 1000
+
+
+Y ejecutar con:
+
+# Iniciar servicio
+sudo systemctl start mosquitto
+
+# Habilitar inicio automático
+sudo systemctl enable mosquitto
+
+# Verificar estado
+sudo systemctl status mosquitto
+
+# Ver logs en tiempo real
+sudo tail -f /var/log/mosquitto/mosquitto.log
+
+
+
+Para configurar seguridad:
+sudo mosquitto_passwd -c /etc/mosquitto/passwd tu_usuario
+
+y luego cambiar en /etc/mosquitto/conf.d/custom.conf:
+# Deshabilitar conexiones anónimas
+allow_anonymous false
+
+# Archivo de contraseñas
+password_file /etc/mosquitto/passwd
+"""
+
+
+Paso 3: Configurar Hardware
+"""
+ESP32 Conexiones:
+├── BME680: SDA=21, SCL=22, VCC=3.3V, GND=GND
+├── LDR: Pin 35, con resistor pull-down
+├── IR VS1838: Pin 34, VCC=3.3V, GND=GND  
+├── Relé Luces: Pin 18
+├── Relé Aire: Pin 19
+├── LED Sistema: Pin 2
+└── RFID RC522: SS=5, RST=17, SPI estándar
+"""
+
+
+Paso 4: Ejecutar Sistema
+"""
+bash# Iniciar servidor
+npm start
+
+# Ver interfaz web
+http://localhost:3000
+"""
+
