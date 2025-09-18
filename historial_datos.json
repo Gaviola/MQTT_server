@@ -1,0 +1,18 @@
+[
+  {
+    "timestamp": "2025-09-18T22:31:11.247Z",
+    "sensorData": {
+      "temperatura": 0,
+      "humedad": 0,
+      "presion": 0,
+      "gas": 0,
+      "ldr": 0,
+      "timestamp": "2025-09-18T22:30:57.663Z"
+    },
+    "dispositivosEstado": {
+      "luces": false,
+      "aireAcondicionado": false,
+      "sistemaActivo": false
+    }
+  }
+]

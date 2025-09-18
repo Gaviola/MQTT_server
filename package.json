@@ -1,0 +1,23 @@
+{
+  "name": "mqtt-domotica-server",
+  "version": "1.0.0",
+  "description": "Servidor MQTT casero para sistema domótico ESP32",
+  "main": "servidor.js",
+  "scripts": {
+    "start": "node servidor.js",
+    "dev": "nodemon servidor.js",
+    "install-deps": "npm install"
+  },
+  "keywords": ["mqtt", "esp32", "domotica", "iot", "node.js"],
+  "author": "Tu Nombre",
+  "license": "MIT",
+  "dependencies": {
+    "mqtt": "^4.3.7",
+    "express": "^4.18.2",
+    "socket.io": "^4.7.2",
+    "nodemon": "^3.0.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}

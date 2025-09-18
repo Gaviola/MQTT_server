@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🏠 Sistema Domótico MQTT</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        .header {
+            grid-column: 1 / -1;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-left: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        .status-online {
+            background-color: #4CAF50;
+        }
+
+        .status-offline {
+            background-color: #f44336;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .sensor-grid {
+            display: grid;
+            gap: 15px;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        }
+
+        .sensor-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .sensor-item:hover {
+            transform: translateY(-5px);
+        }
+
+        .sensor-icon {
+            font-size: 2em;
+            margin-bottom: 8px;
+        }
+
+        .sensor-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .sensor-label {
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .control-buttons {
+            display: grid;
+            gap: 15px;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        }
+
+        .control-btn {
+            background: linear-gradient(45deg, #FF6B6B, #4ECDC4);
+            border: none;
+            padding: 15px 20px;
+            border-radius: 25px;
+            color: white;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-btn.active {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+        }
+
+        .control-btn.inactive {
+            background: linear-gradient(45deg, #666, #444);
+        }
+
+        .alerts {
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .alert-item {
+            background: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid #ff6b6b;
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 5px;
+        }
+
+        .alert-warning {
+            border-left-color: #ffd93d;
+        }
+
+        .alert-error {
+            border-left-color: #ff6b6b;
+        }
+
+        .timestamp {
+            font-size: 0.8em;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+
+        .chart-container {
+            height: 200px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 10px 15px;
+            border-radius: 25px;
+            font-weight: bold;
+            z-index: 1000;
+        }
+
+        .connected {
+            background: #4CAF50;
+        }
+
+        .disconnected {
+            background: #f44336;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .sensor-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .control-buttons {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">🔄 Conectando...</div>
+    
+    <div class="container">
+        <div class="card header">
+            <h1>🏠 Sistema Domótico MQTT</h1>
+            <p>Control y monitoreo en tiempo real</p>
+            <span class="status-indicator" id="systemStatus"></span>
+            <span id="lastUpdate">Última actualización: --:--:--</span>
+        </div>
+
+        <div class="card">
+            <h2>📊 Sensores Ambientales</h2>
+            <div class="sensor-grid">
+                <div class="sensor-item">
+                    <div class="sensor-icon">🌡️</div>
+                    <div class="sensor-value" id="temperatura">--°C</div>
+                    <div class="sensor-label">Temperatura</div>
+                </div>
+                
+                <div class="sensor-item">
+                    <div class="sensor-icon">💧</div>
+                    <div class="sensor-value" id="humedad">--%</div>
+                    <div class="sensor-label">Humedad</div>
+                </div>
+                
+                <div class="sensor-item">
+                    <div class="sensor-icon">📊</div>
+                    <div class="sensor-value" id="presion">-- hPa</div>
+                    <div class="sensor-label">Presión</div>
+                </div>
+                
+                <div class="sensor-item">
+                    <div class="sensor-icon">💨</div>
+                    <div class="sensor-value" id="gas">-- kΩ</div>
+                    <div class="sensor-label">Calidad Aire</div>
+                </div>
+                
+                <div class="sensor-item">
+                    <div class="sensor-icon">☀️</div>
+                    <div class="sensor-value" id="ldr">--</div>
+                    <div class="sensor-label">Luz Ambiente</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🎛️ Control de Dispositivos</h2>
+            <div class="control-buttons">
+                <button class="control-btn inactive" id="btnSistema" onclick="toggleDispositivo('sistema')">
+                    <span>🏠</span>
+                    <span>Sistema: <span id="estadoSistema">INACTIVO</span></span>
+                </button>
+                
+                <button class="control-btn inactive" id="btnLuces" onclick="toggleDispositivo('luces')">
+                    <span>💡</span>
+                    <span>Luces: <span id="estadoLuces">APAGADAS</span></span>
+                </button>
+                
+                <button class="control-btn inactive" id="btnAire" onclick="toggleDispositivo('aire')">
+                    <span>❄️</span>
+                    <span>Aire A/C: <span id="estadoAire">APAGADO</span></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>⚠️ Alertas del Sistema</h2>
+            <div class="alerts" id="alertas">
+                <div class="alert-item">
+                    <div>📡 Sistema iniciado correctamente</div>
+                    <div class="timestamp">Esperando datos...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🎮 Último Código IR</h2>
+            <div style="text-align: center; padding: 20px;">
+                <div style="font-size: 2em; margin-bottom: 10px;">📡</div>
+                <div style="font-size: 1.5em; font-weight: bold;" id="ultimoIR">Sin señales</div>
+                <div style="font-size: 0.9em; opacity: 0.7; margin-top: 10px;" id="timestampIR">--:--:--</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Conectar al servidor WebSocket
+        const socket = io();
+        
+        let sistemaActivo = false;
+        let lucesEncendidas = false;
+        let aireEncendido = false;
+
+        // Estados de conexión
+        socket.on('connect', () => {
+            console.log('Conectado al servidor MQTT');
+            updateConnectionStatus(true);
+        });
+
+        socket.on('disconnect', () => {
+            console.log('Desconectado del servidor MQTT');
+            updateConnectionStatus(false);
+        });
+
+        // Recibir actualizaciones de sensores
+        socket.on('sensor_update', (data) => {
+            console.log('Datos recibidos:', data);
+            
+            // Actualizar sensores
+            if (data.sensores) {
+                document.getElementById('temperatura').textContent = `${data.sensores.temperatura.toFixed(1)}°C`;
+                document.getElementById('humedad').textContent = `${data.sensores.humedad.toFixed(1)}%`;
+                document.getElementById('presion').textContent = `${data.sensores.presion.toFixed(1)} hPa`;
+                document.getElementById('gas').textContent = `${data.sensores.gas.toFixed(1)} kΩ`;
+                document.getElementById('ldr').textContent = data.sensores.ldr;
+                
+                // Actualizar timestamp
+                const timestamp = new Date(data.sensores.timestamp);
+                document.getElementById('lastUpdate').textContent = 
+                    `Última actualización: ${timestamp.toLocaleTimeString()}`;
+            }
+            
+            // Actualizar estados de dispositivos
+            if (data.dispositivos) {
+                sistemaActivo = data.dispositivos.sistemaActivo;
+                lucesEncendidas = data.dispositivos.luces;
+                aireEncendido = data.dispositivos.aireAcondicionado;
+                
+                updateDeviceButtons();
+            }
+            
+            // Actualizar alertas
+            if (data.alertas) {
+                updateAlertas(data.alertas);
+            }
+            
+            updateSystemStatus(true);
+        });
+
+        // Recibir códigos IR
+        socket.on('ir_code', (codigo) => {
+            document.getElementById('ultimoIR').textContent = codigo;
+            document.getElementById('timestampIR').textContent = new Date().toLocaleTimeString();
+        });
+
+        function updateConnectionStatus(connected) {
+            const statusEl = document.getElementById('connectionStatus');
+            if (connected) {
+                statusEl.textContent = '🟢 Conectado';
+                statusEl.className = 'connection-status connected';
+            } else {
+                statusEl.textContent = '🔴 Desconectado';
+                statusEl.className = 'connection-status disconnected';
+            }
+        }
+
+        function updateSystemStatus(online) {
+            const statusEl = document.getElementById('systemStatus');
+            if (online) {
+                statusEl.className = 'status-indicator status-online';
+            } else {
+                statusEl.className = 'status-indicator status-offline';
+            }
+        }
+
+        function updateDeviceButtons() {
+            // Botón Sistema
+            const btnSistema = document.getElementById('btnSistema');
+            const estadoSistema = document.getElementById('estadoSistema');
+            if (sistemaActivo) {
+                btnSistema.className = 'control-btn active';
+                estadoSistema.textContent = 'ACTIVO';
+            } else {
+                btnSistema.className = 'control-btn inactive';
+                estadoSistema.textContent = 'INACTIVO';
+            }
+
+            // Botón Luces
+            const btnLuces = document.getElementById('btnLuces');
+            const estadoLuces = document.getElementById('estadoLuces');
+            if (lucesEncendidas) {
+                btnLuces.className = 'control-btn active';
+                estadoLuces.textContent = 'ENCENDIDAS';
+            } else {
+                btnLuces.className = 'control-btn inactive';
+                estadoLuces.textContent = 'APAGADAS';
+            }
+
+            // Botón Aire
+            const btnAire = document.getElementById('btnAire');
+            const estadoAire = document.getElementById('estadoAire');
+            if (aireEncendido) {
+                btnAire.className = 'control-btn active';
+                estadoAire.textContent = 'ENCENDIDO';
+            } else {
+                btnAire.className = 'control-btn inactive';
+                estadoAire.textContent = 'APAGADO';
+            }
+        }
+
+        function updateAlertas(alertas) {
+            const alertasContainer = document.getElementById('alertas');
+            alertasContainer.innerHTML = '';
+            
+            if (alertas.length === 0) {
+                alertasContainer.innerHTML = `
+                    <div class="alert-item">
+                        <div>✅ Sin alertas activas</div>
+                        <div class="timestamp">Sistema funcionando normalmente</div>
+                    </div>
+                `;
+                return;
+            }
+            
+            alertas.forEach(alerta => {
+                const alertaDiv = document.createElement('div');
+                alertaDiv.className = `alert-item alert-${alerta.nivel}`;
+                
+                const timestamp = new Date(alerta.timestamp);
+                
+                alertaDiv.innerHTML = `
+                    <div>${alerta.mensaje}</div>
+                    <div class="timestamp">${timestamp.toLocaleString()}</div>
+                `;
+                
+                alertasContainer.appendChild(alertaDiv);
+            });
+        }
+
+        function toggleDispositivo(dispositivo) {
+            let nuevoEstado;
+            
+            switch(dispositivo) {
+                case 'sistema':
+                    nuevoEstado = !sistemaActivo;
+                    break;
+                case 'luces':
+                    if (!sistemaActivo) {
+                        alert('⚠️ Debe activar el sistema primero');
+                        return;
+                    }
+                    nuevoEstado = !lucesEncendidas;
+                    break;
+                case 'aire':
+                    if (!sistemaActivo) {
+                        alert('⚠️ Debe activar el sistema primero');
+                        return;
+                    }
+                    nuevoEstado = !aireEncendido;
+                    break;
+            }
+            
+            console.log(`Enviando comando: ${dispositivo} -> ${nuevoEstado}`);
+            
+            // Enviar comando al servidor
+            socket.emit('control_device', {
+                dispositivo: dispositivo,
+                estado: nuevoEstado
+            });
+        }
+
+        // Función para obtener datos iniciales
+        function obtenerDatosIniciales() {
+            fetch('/api/datos')
+                .then(response => response.json())
+                .then(data => {
+                    console.log('Datos iniciales obtenidos:', data);
+                    
+                    if (data.sensores) {
+                        document.getElementById('temperatura').textContent = `${data.sensores.temperatura.toFixed(1)}°C`;
+                        document.getElementById('humedad').textContent = `${data.sensores.humedad.toFixed(1)}%`;
+                        document.getElementById('presion').textContent = `${data.sensores.presion.toFixed(1)} hPa`;
+                        document.getElementById('gas').textContent = `${data.sensores.gas.toFixed(1)} kΩ`;
+                        document.getElementById('ldr').textContent = data.sensores.ldr;
+                    }
+                    
+                    if (data.dispositivos) {
+                        sistemaActivo = data.dispositivos.sistemaActivo;
+                        lucesEncendidas = data.dispositivos.luces;
+                        aireEncendido = data.dispositivos.aireAcondicionado;
+                        updateDeviceButtons();
+                    }
+                    
+                    if (data.alertas) {
+                        updateAlertas(data.alertas);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error obteniendo datos iniciales:', error);
+                });
+        }
+
+        // Inicializar cuando carga la página
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('Página cargada, obteniendo datos iniciales...');
+            obtenerDatosIniciales();
+        });
+    </script>
+</body>
+</html>
